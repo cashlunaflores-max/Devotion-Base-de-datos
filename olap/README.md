@@ -10,9 +10,9 @@ Todo vive en un esquema propio llamado `dw`, dentro de la misma base de datos de
 
 Los datos pasan por tres capas (arquitectura medallón):
 **CAPAS**
-**Bronce:** Copia cruda de las tablas OLTP
-**Plata:** Datos limpidos y con tipos corregidos
-**Oro:** Dimensiones y tablas de hechos
+- **Bronce:** Copia cruda de las tablas OLTP
+- **Plata:** Datos limpidos y con tipos corregidos
+- **Oro:** Dimensiones y tablas de hechos
 
 - **Moneda base:** USD. La conversión a BOB se hace en las vistas con la tasa de cambio histórica.
 - **Dimensión de tiempo compartida:**(`dim_tiempo`) para todas las estrellas, lo que permite cruzar compras, inventario y ventas 
