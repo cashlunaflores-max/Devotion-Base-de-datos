@@ -100,3 +100,20 @@ drop trigger if exists tr_detalle_recepcion_b_estados on detalle_recepcion;
 create trigger tr_detalle_recepcion_b_estados
 after insert on detalle_recepcion
 for each row execute function fn_tr_detalle_recepcion_estados();
+
+
+create or replace function fn_trg_actualizar_compra_recibida()
+returns trigger
+language plpgsql
+as $$
+begin
+    update compra set estado_del_pedido = 'Recibido' where id_compra = NEW.id_compra;
+    return NEW;
+end;
+$$;
+
+drop trigger if exists trg_actualizar_compra_recibida on recepcion_compra;
+
+create trigger trg_actualizar_compra_recibida
+after insert on recepcion_compra
+for each row execute function fn_trg_actualizar_compra_recibida();

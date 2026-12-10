@@ -44,3 +44,68 @@ begin
     return v_id_reclamo;
 end;
 $$;
+
+-- fn_listar_reclamos
+create or replace function fn_listar_reclamos(
+    p_id_reclamo int default null,
+    p_estado varchar default null,
+    p_id_recepcion int default null,
+    p_id_producto int default null,
+    p_id_usuario int default null
+)
+returns table (
+    id_reclamo int,
+    id_recepcion int,
+    id_usuario int,
+    usuario text,
+    id_producto int,
+    nombre_producto varchar,
+    tipo_fallo varchar,
+    entidad_reclamada varchar,
+    cantidad int,
+    monto_reclamado_usd numeric,
+    descripcion text,
+    estado_reclamo varchar,
+    fecha_reclamo date
+)
+language sql
+stable
+as $$
+    select r.id_reclamo, r.id_recepcion, r.id_usuario, (u.nombre || ' ' || u.apellido),
+           r.id_producto, p.nombre_producto, r.tipo_fallo, r.entidad_reclamada,
+           r.cantidad, r.monto_reclamado_usd, r.descripcion, r.estado_reclamo, r.fecha_reclamo
+    from reclamo r
+    join usuario u on u.id_usuario = r.id_usuario
+    join producto p on p.id_producto = r.id_producto
+    where (p_id_reclamo is null or r.id_reclamo = p_id_reclamo)
+      and (nullif(trim(p_estado), '') is null or fn_norm(r.estado_reclamo) = fn_norm(p_estado))
+      and (p_id_recepcion is null or r.id_recepcion = p_id_recepcion)
+      and (p_id_producto is null or r.id_producto = p_id_producto)
+      and (p_id_usuario is null or r.id_usuario = p_id_usuario)
+    order by r.id_reclamo desc;
+$$;
+ 
+-- fn_listar_historial_reclamo  (solo lectura, del más antiguo al más reciente)
+create or replace function fn_listar_historial_reclamo(
+    p_id_reclamo int
+)
+returns table (
+    id_historial_reclamo int,
+    id_reclamo int,
+    id_usuario int,
+    usuario text,
+    estado_anterior varchar,
+    estado_nuevo varchar,
+    descripcion text,
+    fecha_hora timestamp
+)
+language sql
+stable
+as $$
+    select h.id_historial_reclamo, h.id_reclamo, h.id_usuario, (u.nombre || ' ' || u.apellido),
+           h.estado_anterior, h.estado_nuevo, h.descripcion, h.fecha_hora
+    from historial_reclamo h
+    join usuario u on u.id_usuario = h.id_usuario
+    where h.id_reclamo = p_id_reclamo
+    order by h.id_historial_reclamo;
+$$;

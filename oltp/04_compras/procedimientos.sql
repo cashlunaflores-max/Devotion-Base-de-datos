@@ -1,6 +1,3 @@
-/* Módulo: Compras: proveedores, agentes, pedidos, detalle, flete/honorarios y aprobación
-   Archivo: PROCEDIMIENTOS */
-
 -- p_crear_provedor
  create or replace procedure p_crear_provedor(
     p_nombre varchar(50),
@@ -311,5 +308,29 @@ begin
         monto_total_usd = v_monto_total_usd
     where id_compra = p_id_compra;
     raise notice '✅ Pedido ID % aprobado exitosamente. Monto Origen: %, Monto USD: %.', p_id_compra, v_monto_total_origen, v_monto_total_usd;
+end;
+$$;
+
+-- p_abortar_pedido
+-- El trigger tr_validar_transicion_estado_pedido permite pasar a 'Abortado' desde
+-- 'Pendiente' y 'Por llegar', pero no existía ningún procedimiento que lo hiciera.
+-- El trigger valida la transición; aquí solo se pide el cambio.
+create or replace procedure p_abortar_pedido(
+    p_id_compra int
+)
+language plpgsql
+as $$
+declare
+    v_estado varchar(30);
+begin
+    select estado_del_pedido into v_estado from compra where id_compra = p_id_compra for update;
+    if not found then
+        raise exception 'El pedido con ID % no existe.', p_id_compra;
+    end if;
+    if v_estado = 'Abortado' then
+        raise exception 'El pedido con ID % ya se encuentra abortado.', p_id_compra;
+    end if;
+    update compra set estado_del_pedido = 'Abortado' where id_compra = p_id_compra;   -- valida el trigger
+    raise notice 'Pedido ID % abortado.', p_id_compra;
 end;
 $$;

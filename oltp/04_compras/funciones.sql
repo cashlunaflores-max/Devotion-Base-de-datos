@@ -1,11 +1,3 @@
-/* Módulo: Compras: proveedores, agentes, pedidos, detalle, flete/honorarios y aprobación
-   Archivo: FUNCIONES */
-/* =====================================================================
-   1. COMPRAS — p_aprobar_pedido (Pendiente -> Por llegar)
-      Es tu procedimiento original SIN cambios, salvo una línea:
-      el total en USD ahora es  origen / tasa  (antes multiplicaba).
-   ===================================================================== */
-
 -- fn_crear_pedido
  create or replace function fn_crear_pedido(
     p_id_proveedor int,
@@ -199,4 +191,81 @@ as $$
 begin
     return round((p_honorarios_total * ((p_nr_cajas * p_volumen_caja_m3) / p_volumen_total_conteiner_m3)) / p_cantidad_unidades, 4);
 end;
+$$;
+-- fn_listar_compras  (cabeceras de pedidos; con p_id_compra devuelve uno solo)
+create or replace function fn_listar_compras(
+    p_id_compra int default null,
+    p_estado varchar default null,
+    p_id_proveedor int default null
+)
+returns table (
+    id_compra int,
+    id_proveedor int,
+    nombre_proveedor varchar,
+    id_agente int,
+    nombre_agente varchar,
+    factura_comercial varchar,
+    fecha_compra date,
+    estado_del_pedido varchar,
+    id_moneda int,
+    codigo_iso varchar,
+    tasa_cambio numeric,
+    monto_total_origen numeric,
+    monto_total_usd numeric,
+    costo_flete_maritimo numeric,
+    volumen_total_conteiner_m3 numeric,
+    peso_neto_total numeric,
+    peso_bruto_total numeric,
+    honorarios numeric,
+    total_detalles int
+)
+language sql
+stable
+as $$
+    select c.id_compra, c.id_proveedor, p.nombre_proveedor, c.id_agente, a.nombre_agente,
+           c.factura_comercial, c.fecha_compra, c.estado_del_pedido,
+           c.id_moneda, m.codigo_iso, c.tasa_cambio, c.monto_total_origen, c.monto_total_usd,
+           c.costo_flete_maritimo, c.volumen_total_conteiner_m3,
+           c.peso_neto_total, c.peso_bruto_total, c.honorarios,
+           (select count(*)::int from detalle_compra d where d.id_compra = c.id_compra)
+    from compra c
+    join proveedor p on p.id_proveedor = c.id_proveedor
+    join moneda m on m.id_moneda = c.id_moneda
+    left join agente_logistico a on a.id_agente = c.id_agente
+    where (p_id_compra is null or c.id_compra = p_id_compra)
+      and (nullif(trim(p_estado), '') is null or fn_norm(c.estado_del_pedido) = fn_norm(p_estado))
+      and (p_id_proveedor is null or c.id_proveedor = p_id_proveedor)
+    order by c.id_compra desc;
+$$;
+ 
+-- fn_listar_detalles_compra
+create or replace function fn_listar_detalles_compra(
+    p_id_compra int
+)
+returns table (
+    id_detalle_compra int,
+    id_compra int,
+    id_producto int,
+    nombre_producto varchar,
+    cantidad_unidades int,
+    nr_cajas int,
+    volumen_caja_m3 numeric,
+    peso_neto_kg numeric,
+    peso_bruto_kg numeric,
+    precio_unitario_origen numeric,
+    precio_unitario_usd numeric,
+    costo_flete_maritimo_unitario numeric,
+    costo_flete_maritimo_honorario_unitario numeric
+)
+language sql
+stable
+as $$
+    select d.id_detalle_compra, d.id_compra, d.id_producto, p.nombre_producto,
+           d.cantidad_unidades, d.nr_cajas, d.volumen_caja_m3, d.peso_neto_kg, d.peso_bruto_kg,
+           d.precio_unitario_origen, d.precio_unitario_usd,
+           d.costo_flete_maritimo_unitario, d.costo_flete_maritimo_honorario_unitario
+    from detalle_compra d
+    join producto p on p.id_producto = d.id_producto
+    where d.id_compra = p_id_compra
+    order by d.id_detalle_compra;
 $$;

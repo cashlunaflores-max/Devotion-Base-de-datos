@@ -66,3 +66,78 @@ begin
     return v_id_movimiento;
 end;
 $$;
+
+
+-- fn_listar_movimientos
+create or replace function fn_listar_movimientos(
+    p_id_movimiento int default null,
+    p_estado varchar default null,
+    p_id_sede_origen int default null,
+    p_id_sede_destino int default null
+)
+returns table (
+    id_movimiento int,
+    tipo_movimiento varchar,
+    id_usuario int,
+    usuario text,
+    id_usuario_autorizador int,
+    id_sede_origen int,
+    sede_origen varchar,
+    id_sede_destino int,
+    sede_destino varchar,
+    estado varchar,
+    motivo_o_documento text,
+    fecha_hora timestamp,
+    total_items int,
+    tiene_costos boolean,
+    id_recepcion int
+)
+language sql
+stable
+as $$
+    select m.id_movimiento, m.tipo_movimiento, m.id_usuario, (u.nombre || ' ' || u.apellido),
+           m.id_usuario_autorizador, m.id_sede_origen, so.nombre_sede,
+           m.id_sede_destino, sd.nombre_sede, m.estado, m.motivo_o_documento, m.fecha_hora,
+           (select count(*)::int from detalle_movimiento dm where dm.id_movimiento = m.id_movimiento),
+           exists (select 1 from costo_producto cp where cp.id_movimiento = m.id_movimiento),
+           rm.id_recepcion
+    from movimiento m
+    join usuario u on u.id_usuario = m.id_usuario
+    left join sede so on so.id_sede = m.id_sede_origen
+    left join sede sd on sd.id_sede = m.id_sede_destino
+    left join recepcion_movimiento rm on rm.id_movimiento = m.id_movimiento
+    where (p_id_movimiento is null or m.id_movimiento = p_id_movimiento)
+      and (nullif(trim(p_estado), '') is null or fn_norm(m.estado) = fn_norm(p_estado))
+      and (p_id_sede_origen is null or m.id_sede_origen = p_id_sede_origen)
+      and (p_id_sede_destino is null or m.id_sede_destino = p_id_sede_destino)
+    order by m.id_movimiento desc;
+$$;
+ 
+-- fn_listar_items_movimiento  (ítems de un traslado y su estado actual)
+create or replace function fn_listar_items_movimiento(
+    p_id_movimiento int
+)
+returns table (
+    id_detalle_movimiento int,
+    id_item varchar,
+    id_producto int,
+    nombre_producto varchar,
+    estado_origen varchar,
+    estado_destino varchar,
+    estado_actual varchar,
+    id_sede_actual int
+)
+language sql
+stable
+as $$
+    select dm.id_detalle_movimiento, dm.id_item, i.id_producto, p.nombre_producto,
+           eo.nombre_estado, ed.nombre_estado, ea.nombre_estado, i.id_sede
+    from detalle_movimiento dm
+    join item i on i.id_item = dm.id_item
+    join producto p on p.id_producto = i.id_producto
+    join estado_item eo on eo.id_estado = dm.id_estado_origen
+    join estado_item ed on ed.id_estado = dm.id_estado_destino
+    join estado_item ea on ea.id_estado = i.id_estado
+    where dm.id_movimiento = p_id_movimiento
+    order by i.id_producto, dm.id_item;
+$$;

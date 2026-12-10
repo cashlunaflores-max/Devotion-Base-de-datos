@@ -101,3 +101,77 @@ begin
     return v_id_item;
 end;
 $$;
+
+-- fn_listar_recepciones
+-- tipo = 'Compra' (recepción en almacén) o 'Traslado' (recepción en tienda)
+-- p_tipo opcional: 'Compra' | 'Traslado'
+create or replace function fn_listar_recepciones(
+    p_id_recepcion int default null,
+    p_tipo varchar default null,
+    p_id_sede int default null,
+    p_estado varchar default null
+)
+returns table (
+    id_recepcion int,
+    tipo varchar,
+    id_sede int,
+    nombre_sede varchar,
+    id_usuario int,
+    usuario text,
+    fecha_recepcion date,
+    estado_recepcion varchar,
+    id_compra int,
+    estado_del_pedido varchar,
+    id_movimiento int,
+    estado_movimiento varchar
+)
+language sql
+stable
+as $$
+    select r.id_recepcion,
+           (case when rc.id_recepcion is not null then 'Compra' else 'Traslado' end)::varchar,
+           r.id_sede, s.nombre_sede, r.id_usuario, (u.nombre || ' ' || u.apellido),
+           r.fecha_recepcion, r.estado_recepcion,
+           rc.id_compra, c.estado_del_pedido,
+           rm.id_movimiento, m.estado
+    from recepcion r
+    join sede s on s.id_sede = r.id_sede
+    join usuario u on u.id_usuario = r.id_usuario
+    left join recepcion_compra rc on rc.id_recepcion = r.id_recepcion
+    left join compra c on c.id_compra = rc.id_compra
+    left join recepcion_movimiento rm on rm.id_recepcion = r.id_recepcion
+    left join movimiento m on m.id_movimiento = rm.id_movimiento
+    where (p_id_recepcion is null or r.id_recepcion = p_id_recepcion)
+      and (nullif(trim(p_tipo), '') is null
+           or fn_norm(p_tipo) = case when rc.id_recepcion is not null then 'compra' else 'traslado' end)
+      and (p_id_sede is null or r.id_sede = p_id_sede)
+      and (nullif(trim(p_estado), '') is null or fn_norm(r.estado_recepcion) = fn_norm(p_estado))
+    order by r.id_recepcion desc;
+$$;
+ 
+-- fn_listar_detalle_recepcion
+create or replace function fn_listar_detalle_recepcion(
+    p_id_recepcion int
+)
+returns table (
+    id_detalle_recepcion int,
+    id_recepcion int,
+    id_producto int,
+    nombre_producto varchar,
+    cantidad_esperada int,
+    cantidad_recibida int,
+    cantidad_danada int,
+    cantidad_faltante int,
+    observacion text
+)
+language sql
+stable
+as $$
+    select d.id_detalle_recepcion, d.id_recepcion, d.id_producto, p.nombre_producto,
+           d.cantidad_esperada, d.cantidad_recibida, d.cantidad_danada,
+           (d.cantidad_esperada - d.cantidad_recibida), d.observacion
+    from detalle_recepcion d
+    join producto p on p.id_producto = d.id_producto
+    where d.id_recepcion = p_id_recepcion
+    order by d.id_detalle_recepcion;
+$$;

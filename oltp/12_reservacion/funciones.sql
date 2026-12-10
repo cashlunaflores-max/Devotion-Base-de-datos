@@ -57,3 +57,63 @@ begin
     return v_id_reserva;
 end;
 $$;
+
+-- fn_listar_reservas
+create or replace function fn_listar_reservas(
+    p_id_reserva int default null,
+    p_id_cliente int default null,
+    p_estado varchar default null,
+    p_id_usuario int default null
+)
+returns table (
+    id_reserva int,
+    id_cliente int,
+    cliente varchar,
+    nit_ci varchar,
+    id_usuario int,
+    usuario text,
+    fecha_reserva timestamp,
+    fecha_vencimiento timestamp,
+    estado_reserva varchar,
+    total_items int
+)
+language sql
+stable
+as $$
+    select r.id_reserva, r.id_cliente, c.razon_social_o_nombre, c.nit_ci,
+           r.id_usuario, (u.nombre || ' ' || u.apellido),
+           r.fecha_reserva, r.fecha_vencimiento, r.estado_reserva,
+           (select count(*)::int from detalle_reserva d where d.id_reserva = r.id_reserva)
+    from reserva r
+    join cliente c on c.id_cliente = r.id_cliente
+    join usuario u on u.id_usuario = r.id_usuario
+    where (p_id_reserva is null or r.id_reserva = p_id_reserva)
+      and (p_id_cliente is null or r.id_cliente = p_id_cliente)
+      and (nullif(trim(p_estado), '') is null or fn_norm(r.estado_reserva) = fn_norm(p_estado))
+      and (p_id_usuario is null or r.id_usuario = p_id_usuario)
+    order by r.id_reserva desc;
+$$;
+ 
+-- fn_listar_detalle_reserva
+create or replace function fn_listar_detalle_reserva(
+    p_id_reserva int
+)
+returns table (
+    id_detalle_reserva int,
+    id_reserva int,
+    id_item varchar,
+    id_producto int,
+    nombre_producto varchar,
+    estado_item varchar
+)
+language sql
+stable
+as $$
+    select d.id_detalle_reserva, d.id_reserva, d.id_item, i.id_producto, p.nombre_producto, e.nombre_estado
+    from detalle_reserva d
+    join item i on i.id_item = d.id_item
+    join producto p on p.id_producto = i.id_producto
+    join estado_item e on e.id_estado = i.id_estado
+    where d.id_reserva = p_id_reserva
+    order by d.id_detalle_reserva;
+$$;
