@@ -37,14 +37,24 @@ insert into sede (id_sede, nombre_sede, tipo, ubicacion) values
     (2, 'La Comercio', 'Tienda',  'La Paz'),
     (3, 'Equipetrol',  'Tienda',  'Santa Cruz');
 
--- Trabajador de RRHH (rol 4, sin sede). Credenciales como p_crear_usuario:
+-- Trabajadores
 -- user_name = nombre.apellido en minúsculas y contraseña igual al user_name.
 -- Cambia el nombre/correo/teléfono si quieres.
 insert into usuario (id_usuario, nombre, apellido, correo, telefono, id_rol, id_sede) values
-    (1, 'Ana', 'Rodriguez', 'ana.rodriguez@devotion.com', '70000001', 4, null);
+    (1, 'Ana', 'Rodriguez', 'ana.rodriguez@devotion.com', '70000001', 4, null),
+    (2,'Juan','Perez','juan.perez@devotion.com','70000002',1,1),
+    (3,'Carlos','Torrez','carlos.mamani@devotion.com','70000003',2,2),
+    (4,'Lucia','Flores','lucia.flores@devotion.com','70000004',3,null),
+    (5,'Roberto','Vargas','roberto.vargas@devotion.com','70000005',5,null),
+    (6,'Sofia','Paz','sofia.condori@devotion.com','70000006',6,null);
 
 insert into user_name (id_usuario, user_name, password_user) values
-    (1, 'ana.rodriguez', 'ana.rodriguez');
+    (1,'ana', '1234'),
+    (2,'juan','1234'),
+    (3,'carlos','1234'),
+    (4,'lucia','1234'),
+    (5,'roberto','1234'),
+    (6,'sofia','1234');
 
 -- Reajustar secuencias para que el próximo id sea el siguiente al último cargado
 select setval(pg_get_serial_sequence('estado_item', 'id_estado'), (select max(id_estado) from estado_item));
